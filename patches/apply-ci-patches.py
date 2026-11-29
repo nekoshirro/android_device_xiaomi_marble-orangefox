@@ -152,6 +152,22 @@ def patch_recovery(build_dir: pathlib.Path) -> None:
         "tw_vab_skip_snapshot",
     )
 
+    # 7. Install custom maintainer avatar in Settings -> About
+    avatar_src = pathlib.Path(__file__).resolve().parent / "maintainer.png"
+    avatar_dst = rec / "gui/theme/portrait_hdpi/images/Default/About/maintainer.png"
+    if not avatar_src.is_file():
+        print(f"ERROR: {avatar_src} not found", file=sys.stderr)
+        sys.exit(1)
+    if not avatar_dst.parent.is_dir():
+        print(f"ERROR: {avatar_dst.parent} not found", file=sys.stderr)
+        sys.exit(1)
+    avatar_bytes = avatar_src.read_bytes()
+    if avatar_dst.is_file() and avatar_dst.read_bytes() == avatar_bytes:
+        print(f"Already installed: {avatar_dst}")
+    else:
+        avatar_dst.write_bytes(avatar_bytes)
+        print(f"Installed maintainer avatar: {avatar_dst}")
+
 
 def patch_update_engine(build_dir: pathlib.Path) -> None:
     ue = build_dir / "system/update_engine/aosp"
