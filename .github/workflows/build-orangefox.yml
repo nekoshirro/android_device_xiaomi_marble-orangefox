@@ -12,11 +12,11 @@ on:
         description: "OrangeFox build type (FOX_BUILD_TYPE)"
         type: choice
         required: true
-        default: "Unofficial"
+        default: "Beta"
         options:
+          - "Beta"
           - "Unofficial"
           - "Alpha"
-          - "Beta"
           - "Stable"
       variant:
         description: "Build variant tag (FOX_VARIANT)"

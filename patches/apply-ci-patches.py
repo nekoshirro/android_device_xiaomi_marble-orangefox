@@ -74,6 +74,31 @@ def patch_recovery(build_dir: pathlib.Path) -> None:
         'Powered by Hafidz Muzakky!',
     )
 
+    replace_unique(
+        rec / "twrp-functions.cpp",
+        '    gui_print("[Branch]    : %s\\n", OF_CURRENT_BRANCH);\n',
+        '    // [Branch] line omitted\n',
+        '// [Branch] line omitted',
+    )
+
+    replace_unique(
+        rec / "twrp-functions.cpp",
+        '    if (uppercase(FOX_BUILD) == "UNOFFICIAL")\n'
+        '        gui_msg(Msg(msg::kWarning, "fox_build_type_unofficial=[Build type]: Unofficial. No official support for unofficial builds"));\n'
+        '    else {\n'
+        '        gui_msg(Msg("fox_build_type=[Build type]: {1}")(FOX_BUILD_TYPE));\n'
+        '        if (uppercase(FOX_BUILD_TYPE) == "BETA" || uppercase(FOX_BUILD_TYPE) == "STABLE") {\n'
+        '            string tg_link = "https://t.me/OrangeFoxChat";\n'
+        '            gui_msg(Msg("fox_support=[Support]   : {1}")(tg_link.c_str()));\n'
+        '        } else {\n'
+        '            gui_msg(Msg(msg::kWarning, "fox_nosupport=[Support]   : No official support for unknown builds"));\n'
+        '        }\n'
+        '    }\n',
+        '    // [Support] line omitted\n'
+        '    gui_msg(Msg("fox_build_type=[Build type]: {1}")(FOX_BUILD_TYPE));\n',
+        '// [Support] line omitted',
+    )
+
     # 2. Sync Skip snapshot creation props at startup
     replace_unique(
         rec / "twrp-functions.cpp",
