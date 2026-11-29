@@ -30,7 +30,7 @@
 # Firmware directory Path
 # Below macro will be read by uevent and path will
 # be added to search path for firmware loading
-firmware_directories /vendor/firmware /etc/firmware /firmware/image /vendor/etc/wifi/ /vendor/firmware_mnt/image/
+firmware_directories /tmp/fox_rom_fw /vendor/firmware /vendor/firmware/tp /odm/firmware /etc/firmware /firmware/image /vendor/etc/wifi/ /vendor/firmware_mnt/image/ /vendor/firmware_mnt
 
 subsystem dma_heap
     devname uevent_devpath
