@@ -124,6 +124,7 @@ TARGET_VENDOR_PROP += $(DEVICE_PATH)/vendor.prop
 
 # Recovery fstab
 TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/recovery.fstab
+TARGET_RECOVERY_TWRP_LIB := libmarble_recovery_partition
 
 # Recovery shared libraries and tools required by QTI crypto, display, and vibrator HALs
 TARGET_RECOVERY_DEVICE_MODULES += \
