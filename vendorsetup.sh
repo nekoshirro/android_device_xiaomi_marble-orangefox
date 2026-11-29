@@ -27,6 +27,7 @@ if [ "$1" = "$FDEVICE" ] || [ "$FOX_BUILD_DEVICE" = "$FDEVICE" ]; then
     export FOX_AB_DEVICE=1
     export FOX_VIRTUAL_AB_DEVICE=1
     export FOX_VANILLA_BUILD=1
+    export OF_MAINTAINER="${OF_MAINTAINER:-Hafidz Muzakky}"
     export TARGET_DEVICE_ALT="marble,marblein"
     export FOX_RECOVERY_INSTALL_PARTITION="/dev/block/by-name/recovery"
     export FOX_RECOVERY_SYSTEM_PARTITION="/dev/block/mapper/system"

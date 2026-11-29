@@ -63,6 +63,17 @@ def patch_soong(build_dir: pathlib.Path) -> None:
 def patch_recovery(build_dir: pathlib.Path) -> None:
     rec = build_dir / "bootable/recovery"
 
+    # 1. Custom console banner in TWFunc::Welcome_Message()
+    replace_unique(
+        rec / "twrp-functions.cpp",
+        '    gui_print("--------------------------\\n");\n    Fox_Has_Welcomed++;\n',
+        '    gui_print("\\n");\n'
+        '    gui_print_color("green", "Powered by Hafidz Muzakky!\\n");\n'
+        '    gui_print("--------------------------\\n");\n'
+        '    Fox_Has_Welcomed++;\n',
+        'Powered by Hafidz Muzakky!',
+    )
+
     # 2. Sync Skip snapshot creation props at startup
     replace_unique(
         rec / "twrp-functions.cpp",

@@ -11,6 +11,7 @@ OF_RECOVERY_AB_FULL_REFLASH_RAMDISK := 1
 
 # OrangeFox core behavior
 FOX_VANILLA_BUILD := 1
+OF_MAINTAINER ?= Hafidz Muzakky
 TARGET_DEVICE_ALT := marble,marblein
 FOX_RECOVERY_INSTALL_PARTITION := /dev/block/by-name/recovery
 FOX_RECOVERY_SYSTEM_PARTITION := /dev/block/mapper/system
