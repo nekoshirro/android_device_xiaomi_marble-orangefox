@@ -373,6 +373,19 @@ def patch_recovery(build_dir: pathlib.Path) -> None:
         avatar_dst.write_bytes(avatar_bytes)
         print(f"Installed maintainer avatar: {avatar_dst}")
 
+    # 8. Set OrangeFox brand Dark theme as default UI style
+    dark_src = rec / "gui/theme/portrait_hdpi/themes/styles/Dark.xml"
+    style_dst = rec / "gui/theme/portrait_hdpi/themes/style.xml"
+    if not dark_src.is_file():
+        print(f"ERROR: {dark_src} not found", file=sys.stderr)
+        sys.exit(1)
+    dark_bytes = dark_src.read_bytes()
+    if style_dst.is_file() and style_dst.read_bytes() == dark_bytes:
+        print(f"Already installed: {style_dst}")
+    else:
+        style_dst.write_bytes(dark_bytes)
+        print(f"Installed default Dark theme: {style_dst}")
+
 
 def patch_update_engine(build_dir: pathlib.Path) -> None:
     ue = build_dir / "system/update_engine/aosp"
