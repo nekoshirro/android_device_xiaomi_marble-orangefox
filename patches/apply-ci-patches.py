@@ -181,6 +181,13 @@ def patch_recovery(build_dir: pathlib.Path) -> None:
     kml = rec / "kernel_module_loader.cpp"
     replace_unique(
         kml,
+        "#ifdef OF_LOAD_ROM_MODULES\n#include <algorithm>\n",
+        "#ifdef OF_LOAD_ROM_MODULES\n#include <algorithm>\n#include <cctype>\n",
+        "#include <cctype>",
+    )
+
+    replace_unique(
+        kml,
         "// Loads the ROM's recovery module list and TW_LOAD_VENDOR_MODULES from the\n"
         "// ROM's own module directories. Order, dependencies and blocklist are the ROM's.\n"
         "static int Load_Rom_Modules(const std::string& kernel_release) {\n",
@@ -295,7 +302,7 @@ def patch_recovery(build_dir: pathlib.Path) -> None:
         "\t\tDIR* rd = opendir(root.c_str());\n"
         "\t\tif (rd) {\n"
         "\t\t\tfor (struct dirent* de = readdir(rd); de != nullptr; de = readdir(rd)) {\n"
-        "\t\t\t\tif (de->d_name[0] == '.' || de->d_type != DT_DIR)\n"
+        "\t\t\t\tif (de->d_name[0] == '.' || (de->d_type != DT_DIR && de->d_type != DT_UNKNOWN))\n"
         "\t\t\t\t\tcontinue;\n"
         "\t\t\t\tadd_module_dir(root + \"/\" + de->d_name);\n"
         "\t\t\t}\n"

@@ -163,10 +163,15 @@ load_rom_module() {
     fi
 
     if [ -n "$ko" ]; then
-        local dir
+        local dir modprobe_bin=""
         dir=$(dirname "$ko")
-        if [ -f "${dir}/modules.dep" ] && command -v modprobe >/dev/null 2>&1; then
-            if modprobe -d "$dir" "$mod_name" 2>/dev/null; then
+        if [ -x /system/bin/modprobe ]; then
+            modprobe_bin="/system/bin/modprobe"
+        elif command -v modprobe >/dev/null 2>&1; then
+            modprobe_bin="modprobe"
+        fi
+        if [ -f "${dir}/modules.dep" ] && [ -n "$modprobe_bin" ]; then
+            if "$modprobe_bin" -d "$dir" "$mod_name" 2>/dev/null; then
                 echo "I:postrecoveryboot: modprobed ${mod_name} from ${dir}" >> "$LOGF"
                 return 0
             fi
@@ -236,8 +241,14 @@ reload_touch() {
             continue
         fi
 
-        if [ -f "${dir}/modules.dep" ] && command -v modprobe >/dev/null 2>&1; then
-            if modprobe -d "$dir" "$mname" 2>/dev/null; then
+        local modprobe_bin=""
+        if [ -x /system/bin/modprobe ]; then
+            modprobe_bin="/system/bin/modprobe"
+        elif command -v modprobe >/dev/null 2>&1; then
+            modprobe_bin="modprobe"
+        fi
+        if [ -f "${dir}/modules.dep" ] && [ -n "$modprobe_bin" ]; then
+            if "$modprobe_bin" -d "$dir" "$mname" 2>/dev/null; then
                 echo "I:postrecoveryboot: modprobed ${mname} from ${dir}" >> "$LOGF"
                 loaded_any=1
                 continue
@@ -258,7 +269,7 @@ reload_touch() {
                 echo "I:postrecoveryboot: touch input ready" >> "$LOGF"
                 return 0
             fi
-            sleep 0.2
+            usleep 200000 2>/dev/null || sleep 1
             tries=$((tries + 1))
         done
     fi
