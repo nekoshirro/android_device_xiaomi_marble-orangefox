@@ -5,6 +5,7 @@
 # PM8350C flashlight (leds-qti-flash), and OLED backlight are operational.
 #
 
+MODE="${1:-}"
 LOGF=/tmp/recovery.log
 DLKM_MNT=/tmp/fox_vendor_dlkm
 VENDOR_MNT=/tmp/fox_vendor
@@ -86,8 +87,13 @@ mount_rom_sources() {
         fi
     fi
 
-    if [ "$VENDOR_MOUNTED" -eq 0 ] && mount_logical_ro vendor "$VENDOR_MNT"; then
-        VENDOR_MOUNTED=1
+    if [ "$VENDOR_MOUNTED" -eq 0 ]; then
+        if { [ -d /vendor/lib/modules ] && [ -n "$(ls -A /vendor/lib/modules 2>/dev/null)" ]; } || \
+           { [ -d /vendor/firmware ] && [ -n "$(ls -A /vendor/firmware 2>/dev/null)" ]; }; then
+            :
+        elif mount_logical_ro vendor "$VENDOR_MNT"; then
+            VENDOR_MOUNTED=1
+        fi
     fi
 
     if [ "$ODM_MOUNTED" -eq 0 ] && mount_logical_ro odm "$ODM_MNT"; then
@@ -98,6 +104,10 @@ mount_rom_sources() {
 stage_rom_firmware() {
     mkdir -p "$FW_STAGE" 2>/dev/null
     for fwdir in \
+        "/vendor/firmware" \
+        "/vendor/firmware/tp" \
+        "/odm/firmware" \
+        "/odm/firmware/tp" \
         "${VENDOR_MNT}/firmware" \
         "${VENDOR_MNT}/firmware/tp" \
         "${ODM_MNT}/firmware" \
@@ -110,7 +120,7 @@ stage_rom_firmware() {
         done
     done
 
-    for root in "${VENDOR_MNT}/firmware" "${ODM_MNT}/firmware"; do
+    for root in "/vendor/firmware" "/odm/firmware" "${VENDOR_MNT}/firmware" "${ODM_MNT}/firmware"; do
         [ -d "$root" ] || continue
         for sub in "$root"/*; do
             [ -d "$sub" ] || continue
@@ -171,16 +181,20 @@ collect_all_module_dirs() {
     local kver
     kver=$(uname -r 2>/dev/null)
     for base in \
-        "/lib/modules/${kver}" \
-        "/lib/modules" \
         "/vendor_dlkm/lib/modules/${kver}" \
         "/vendor_dlkm/lib/modules" \
         "${DLKM_MNT}/lib/modules/${kver}" \
         "${DLKM_MNT}/lib/modules" \
+        "/vendor/lib/modules/${kver}" \
+        "/vendor/lib/modules" \
         "${VENDOR_MNT}/lib/modules/${kver}" \
         "${VENDOR_MNT}/lib/modules" \
+        "/odm/lib/modules/${kver}" \
+        "/odm/lib/modules" \
         "${ODM_MNT}/lib/modules/${kver}" \
-        "${ODM_MNT}/lib/modules"; do
+        "${ODM_MNT}/lib/modules" \
+        "/lib/modules/${kver}" \
+        "/lib/modules"; do
         [ -d "$base" ] || continue
         echo "$base"
         for sub in "${base}"/*; do
@@ -435,6 +449,11 @@ done
 
 if ! has_touch_input || [ "$force_goodix_reload" -eq 1 ]; then
     reload_touch "$force_goodix_reload"
+fi
+
+if [ "$MODE" = "--touch-only" ]; then
+    cleanup_mounts
+    exit 0
 fi
 
 # 2. Ensure PM8350C flashlight driver is loaded on modular 6.6 kernels
