@@ -105,19 +105,19 @@ def patch_recovery(build_dir: pathlib.Path) -> None:
         '  TWFunc::Welcome_Message();\n',
         '  TWFunc::Welcome_Message();\n'
         '  TWFunc::Fox_Property_Set("ro.virtual_ab.skip_snapshot_check",\n'
-        '    DataManager::GetIntValue("tw_vab_skip_snapshot") ? "true" : "false");\n'
+        '    DataManager::GetIntValue("of_vab_skip_snapshot") ? "true" : "false");\n'
         '  TWFunc::Fox_Property_Set("ro.virtual_ab.skip_snapshot_creation",\n'
-        '    DataManager::GetIntValue("tw_vab_skip_snapshot") ? "true" : "false");\n',
+        '    DataManager::GetIntValue("of_vab_skip_snapshot") ? "true" : "false");\n',
         'ro.virtual_ab.skip_snapshot_creation',
     )
 
-    # 3. Default tw_vab_skip_snapshot setting to 0
+    # 3. Default of_vab_skip_snapshot setting to 1 (prevents 6.6->5.10 VAB COW boot failures)
     replace_unique(
         rec / "data.cpp",
         '  mPersist.SetValue(TW_AUTO_REFLASHTWRP_VAR, "1");\n',
         '  mPersist.SetValue(TW_AUTO_REFLASHTWRP_VAR, "1");\n'
-        '  mPersist.SetValue("tw_vab_skip_snapshot", "0");\n',
-        '"tw_vab_skip_snapshot"',
+        '  mPersist.SetValue("of_vab_skip_snapshot", "1");\n',
+        '"of_vab_skip_snapshot"',
     )
 
     # 4. Skip Check_Pending_Merges when /metadata/ota/state does not exist
@@ -130,11 +130,52 @@ def patch_recovery(build_dir: pathlib.Path) -> None:
         '/metadata/ota/state',
     )
 
+    # 4b. Unlink stale or non-dm symlinks in /dev/block/mapper/ during Unmap_Super_Devices()
+    replace_unique(
+        rec / "partitionmanager.cpp",
+        '\t\t\t\tif (strcmp(partition.c_str(),"userdata") != 0){\n'
+        '\t\t\t\t\tLOGINFO("removing dynamic partition: %s\\n", partition.c_str());\n'
+        '\t\t\t\t\tdestroyed = DestroyLogicalPartition(partition);\n'
+        '\t\t\t\t\tif (!destroyed) {\n'
+        '\t\t\t\t\t\tclosedir(d);\n'
+        '\t\t\t\t\t\treturn false;\n'
+        '\t\t\t\t\t}\n'
+        '\t\t\t\t}\n',
+        '\t\t\t\tif (strcmp(partition.c_str(),"userdata") != 0){\n'
+        '\t\t\t\t\tstd::string full_path = block_path + partition;\n'
+        '\t\t\t\t\tchar* resolved = realpath(full_path.c_str(), nullptr);\n'
+        '\t\t\t\t\tbool is_active_dm = false;\n'
+        '\t\t\t\t\tif (resolved != nullptr) {\n'
+        '\t\t\t\t\t\tstd::string resolved_str(resolved);\n'
+        '\t\t\t\t\t\tfree(resolved);\n'
+        '\t\t\t\t\t\tif (android::base::StartsWith(resolved_str, "/dev/block/dm-")) {\n'
+        '\t\t\t\t\t\t\tstd::string dm_dev = resolved_str.substr(strlen("/dev/block/"));\n'
+        '\t\t\t\t\t\t\tstd::string dm_name;\n'
+        '\t\t\t\t\t\t\tif (android::base::ReadFileToString("/sys/block/" + dm_dev + "/dm/name", &dm_name)) {\n'
+        '\t\t\t\t\t\t\t\tis_active_dm = (android::base::Trim(dm_name) == partition);\n'
+        '\t\t\t\t\t\t\t}\n'
+        '\t\t\t\t\t\t}\n'
+        '\t\t\t\t\t}\n'
+        '\t\t\t\t\tif (!is_active_dm) {\n'
+        '\t\t\t\t\t\tLOGINFO("removing stale mapper symlink: %s\\n", partition.c_str());\n'
+        '\t\t\t\t\t\tunlink(full_path.c_str());\n'
+        '\t\t\t\t\t\tcontinue;\n'
+        '\t\t\t\t\t}\n'
+        '\t\t\t\t\tLOGINFO("removing dynamic partition: %s\\n", partition.c_str());\n'
+        '\t\t\t\t\tdestroyed = DestroyLogicalPartition(partition);\n'
+        '\t\t\t\t\tif (!destroyed) {\n'
+        '\t\t\t\t\t\tclosedir(d);\n'
+        '\t\t\t\t\t\treturn false;\n'
+        '\t\t\t\t\t}\n'
+        '\t\t\t\t}\n',
+        'removing stale mapper symlink:',
+    )
+
     # 5. Propagate Skip snapshot creation props right before A/B payload flash
     replace_unique(
         rec / "twrpinstall/twinstall.cpp",
         '\t\t\tTWFunc::IsRecoveryOverwritten(true);\n',
-        '\t\t\tbool skip_snapshot = (DataManager::GetIntValue("tw_vab_skip_snapshot") == 1);\n'
+        '\t\t\tbool skip_snapshot = (DataManager::GetIntValue("of_vab_skip_snapshot") == 1);\n'
         '\t\t\tTWFunc::Fox_Property_Set("ro.virtual_ab.skip_snapshot_check", skip_snapshot ? "true" : "false");\n'
         '\t\t\tTWFunc::Fox_Property_Set("ro.virtual_ab.skip_snapshot_creation", skip_snapshot ? "true" : "false");\n'
         '\t\t\tTWFunc::IsRecoveryOverwritten(true);\n',
@@ -160,21 +201,21 @@ def patch_recovery(build_dir: pathlib.Path) -> None:
         checkbox_anchor
         + '\t\t\t\t<listitem name="{@vab_skip_snapshot=Skip snapshot creation}">\n'
         + '\t\t\t\t\t<condition var1="fox_vab_device" var2="1"/>\n'
-        + '\t\t\t\t\t<data variable="tw_vab_skip_snapshot"/>\n'
+        + '\t\t\t\t\t<data variable="of_vab_skip_snapshot"/>\n'
         + '\t\t\t\t</listitem>\n'
     )
     replace_unique(
         rec / "gui/theme/portrait_hdpi/pages/install.xml",
         checkbox_anchor,
         checkbox_addition,
-        "tw_vab_skip_snapshot",
+        "of_vab_skip_snapshot",
         expected_count=2,
     )
     replace_unique(
         rec / "gui/theme/portrait_hdpi/pages/advanced.xml",
         checkbox_anchor,
         checkbox_addition,
-        "tw_vab_skip_snapshot",
+        "of_vab_skip_snapshot",
     )
 
     # 6b. Universal ROM module & touch discovery across /vendor/lib/modules and subdirs

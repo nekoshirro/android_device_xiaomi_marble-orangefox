@@ -4,7 +4,7 @@
 # /mi_ext on 5.10 MIUI/HyperOS ROMs) are defined solely in recovery.fstab with
 # logical,slotselect,...,nofail so Prepare_Super_Volume maps them only when
 # present in super without twrp.flags synthesizing unmapped phantom entries.
-/system_image   emmc    /dev/block/mapper/system                                            flags=slotselect
+/system_image   emmc    /dev/block/by-name/system                                           flags=display="System Image";backup=1;flashimg=1
 /system_ext     ext4    system_ext                                                          flags=display="System EXT"
 /vendor_dlkm    ext4    vendor_dlkm                                                         flags=display="Vendor DLKM"
 
