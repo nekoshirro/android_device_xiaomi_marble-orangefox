@@ -534,6 +534,108 @@ def patch_update_engine(build_dir: pathlib.Path) -> None:
     )
 
 
+def patch_vold(build_dir: pathlib.Path) -> None:
+    vold = build_dir / "system/vold"
+
+    # 1. Declare PersonalizedHashSP800Sha512 for Android 17 SyntheticPassword V4
+    replace_unique(
+        vold / "HashPassword.h",
+        "std::string PersonalizedHashSP800(const char* label, const char* context, const char* key, const size_t key_size);\n",
+        "std::string PersonalizedHashSP800(const char* label, const char* context, const char* key, const size_t key_size);\n"
+        "std::string PersonalizedHashSP800Sha512(const char* label, const char* context, const char* key, const size_t key_size);\n",
+        "PersonalizedHashSP800Sha512",
+    )
+
+    # 2. Implement PersonalizedHashSP800Sha512 (HMAC-SHA512 truncated to first 32 bytes / 64 hex chars)
+    replace_unique(
+        vold / "HashPassword.cpp",
+        "std::string HashPassword(const std::string& Password) {\n",
+        "std::string PersonalizedHashSP800Sha512(const char* label, const char* context, const char* key, const size_t key_size) {\n"
+        "\tHMAC_CTX ctx;\n"
+        "\tHMAC_CTX_init(&ctx);\n"
+        "\tHMAC_Init_ex(&ctx, key, key_size, EVP_sha512(), NULL);\n"
+        "\tunsigned int counter = 1;\n"
+        "\tendianswap(&counter);\n"
+        "\tHMAC_Update(&ctx, (const unsigned char*)&counter, 4);\n"
+        "\tHMAC_Update(&ctx, (const unsigned char*)label, strlen(label));\n"
+        "\tconst unsigned char divider = 0;\n"
+        "\tHMAC_Update(&ctx, &divider, 1);\n"
+        "\tHMAC_Update(&ctx, (const unsigned char*)context, strlen(context));\n"
+        "\tunsigned int contextDisambiguation = strlen(context) * 8;\n"
+        "\tendianswap(&contextDisambiguation);\n"
+        "\tHMAC_Update(&ctx, (const unsigned char*)&contextDisambiguation, 4);\n"
+        "\tunsigned int finalValue = 256;\n"
+        "\tendianswap(&finalValue);\n"
+        "\tHMAC_Update(&ctx, (const unsigned char*)&finalValue, 4);\n\n"
+        "\tunsigned char output[SHA512_DIGEST_LENGTH];\n"
+        "\tunsigned int out_size = 0;\n"
+        "\tHMAC_Final(&ctx, output, &out_size);\n"
+        "\tHMAC_CTX_cleanup(&ctx);\n\n"
+        "\tint index = 0;\n"
+        "\tchar hex_hash[SHA256_HEX_SIZE + 1];\n"
+        "\tfor(index = 0; index < SHA256_DIGEST_LENGTH; index++)\n"
+        '\t\tsprintf(hex_hash + (index * 2), "%02x", output[index]);\n'
+        "\thex_hash[SHA256_HEX_SIZE] = 0;\n"
+        "\tstd::string ret = hex_hash;\n"
+        "\treturn ret;\n"
+        "}\n\n"
+        "std::string HashPassword(const std::string& Password) {\n",
+        "PersonalizedHashSP800Sha512",
+    )
+
+    # 3. Support SYNTHETIC_PASSWORD_VERSION_V4 (4) in Decrypt.cpp
+    decrypt = vold / "Decrypt.cpp"
+    replace_unique(
+        decrypt,
+        "#define SYNTHETIC_PASSWORD_VERSION_V3 3\n",
+        "#define SYNTHETIC_PASSWORD_VERSION_V3 3\n"
+        "#define SYNTHETIC_PASSWORD_VERSION_V4 4\n",
+        "SYNTHETIC_PASSWORD_VERSION_V4",
+    )
+
+    replace_unique(
+        decrypt,
+        "\t\tif (*byteptr != SYNTHETIC_PASSWORD_VERSION_V2 && *byteptr != SYNTHETIC_PASSWORD_VERSION_V1\n"
+        "\t\t\t\t&& *byteptr != SYNTHETIC_PASSWORD_VERSION_V3) {\n",
+        "\t\tif (*byteptr != SYNTHETIC_PASSWORD_VERSION_V2 && *byteptr != SYNTHETIC_PASSWORD_VERSION_V1\n"
+        "\t\t\t\t&& *byteptr != SYNTHETIC_PASSWORD_VERSION_V3\n"
+        "\t\t\t\t&& *byteptr != SYNTHETIC_PASSWORD_VERSION_V4) {\n",
+        "&& *byteptr != SYNTHETIC_PASSWORD_VERSION_V4",
+    )
+
+    replace_unique(
+        decrypt,
+        "\t\tif (*synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V2\n"
+        "\t\t\t\t|| *synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V3) {\n"
+        '\t\t\tprintf("spblob v2 / v3\\n");\n',
+        "\t\tif (*synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V2\n"
+        "\t\t\t\t|| *synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V3\n"
+        "\t\t\t\t|| *synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V4) {\n"
+        '\t\t\tprintf("spblob v2 / v3 / v4\\n");\n',
+        "spblob v2 / v3 / v4",
+    )
+
+    replace_unique(
+        decrypt,
+        "\t\t\tif (*synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V3) {\n"
+        "\t\t\t\t// V3 uses SP800 instead of SHA512\n"
+        "\t\t\t\tdisk_decryption_secret_key = PersonalizedHashSP800(PERSONALIZATION_FBE_KEY, PERSONALISATION_CONTEXT, (const char*)secret_key, secret_key_real_size);\n"
+        "\t\t\t} else {\n"
+        "\t\t\t\tdisk_decryption_secret_key = PersonalizedHash(PERSONALIZATION_FBE_KEY, (const char*)secret_key, secret_key_real_size);\n"
+        "\t\t\t}\n",
+        "\t\t\tif (*synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V4) {\n"
+        "\t\t\t\t// V4 uses SP800-108 with HMAC-SHA512 truncated to 256 bits\n"
+        "\t\t\t\tdisk_decryption_secret_key = PersonalizedHashSP800Sha512(PERSONALIZATION_FBE_KEY, PERSONALISATION_CONTEXT, (const char*)secret_key, secret_key_real_size);\n"
+        "\t\t\t} else if (*synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V3) {\n"
+        "\t\t\t\t// V3 uses SP800 instead of SHA512\n"
+        "\t\t\t\tdisk_decryption_secret_key = PersonalizedHashSP800(PERSONALIZATION_FBE_KEY, PERSONALISATION_CONTEXT, (const char*)secret_key, secret_key_real_size);\n"
+        "\t\t\t} else {\n"
+        "\t\t\t\tdisk_decryption_secret_key = PersonalizedHash(PERSONALIZATION_FBE_KEY, (const char*)secret_key, secret_key_real_size);\n"
+        "\t\t\t}\n",
+        "PersonalizedHashSP800Sha512(",
+    )
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         print(f"Usage: {sys.argv[0]} <BUILD_DIR>", file=sys.stderr)
@@ -543,6 +645,7 @@ def main() -> None:
     patch_soong(build_dir)
     patch_recovery(build_dir)
     patch_update_engine(build_dir)
+    patch_vold(build_dir)
 
 
 if __name__ == "__main__":
