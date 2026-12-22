@@ -82,6 +82,28 @@ fix_qcom_time() {
     fi
 }
 
+unmount_firmware_after_adsp() {
+    if ! grep -q " /firmware " /proc/mounts 2>/dev/null; then
+        return 0
+    fi
+    local tries=0
+    if [ -r /sys/class/remoteproc/remoteproc0/state ]; then
+        while [ "$tries" -lt 20 ]; do
+            grep -qx "running" /sys/class/remoteproc/remoteproc0/state 2>/dev/null && break
+            usleep 100000 2>/dev/null || sleep 1
+            tries=$((tries + 1))
+        done
+    else
+        while [ "$tries" -lt 10 ]; do
+            [ -d /sys/class/power_supply/battery ] && break
+            usleep 100000 2>/dev/null || sleep 1
+            tries=$((tries + 1))
+        done
+    fi
+    umount /firmware 2>/dev/null || true
+}
+
 fix_qcom_time
+unmount_firmware_after_adsp
 
 exit 0

@@ -60,9 +60,8 @@ on property:twrp.modules.loaded=true
     mount vfat /dev/block/bootdevice/by-name/modem${ro.boot.slot_suffix} /firmware ro
     wait /sys/kernel/boot_adsp/boot 5
     write /sys/kernel/boot_adsp/boot 1
-    wait /sys/class/power_supply/battery 5
+    # Avoid blocking init for >3s before decrypt/UI; runatboot.sh and fastbootd unmount /firmware.
     start vendor.qti.vibrator
-    umount /firmware
 
 # Re-trigger qseecomd once modular qseecom_dlkm is loaded on GKI 6.6 ROMs
 # (harmless no-op if qseecomd is already running on 5.10 ROMs).
