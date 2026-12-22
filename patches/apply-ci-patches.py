@@ -622,7 +622,7 @@ def patch_vold(build_dir: pathlib.Path) -> None:
         "\t\t\t\t|| *synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V3\n"
         "\t\t\t\t|| *synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V4) {\n"
         '\t\t\tprintf("spblob v2 / v3 / v4\\n");\n',
-        "spblob v2 / v3 / v4",
+        "|| *synthetic_password_version == SYNTHETIC_PASSWORD_VERSION_V4",
     )
 
     replace_unique(
