@@ -37,6 +37,8 @@ on init
     start health-hal-2-1
 
 on fs
+    mkdir /sys/fs/pstore 0750 system log
+    mount pstore pstore /sys/fs/pstore
     export LD_LIBRARY_PATH /system/lib64:/vendor/lib64:/vendor/lib64/hw:/system_ext/lib64
     wait /dev/block/platform/soc/${ro.boot.bootdevice}
     symlink /dev/block/platform/soc/${ro.boot.bootdevice} /dev/block/bootdevice

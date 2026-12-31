@@ -470,5 +470,32 @@ if [ -r "$BL" ] && [ -w "$BL" ]; then
     fi
 fi
 
+# 4. Preserve any kernel pstore ramoops logs for bootloop/panic debugging
+capture_pstore_logs() {
+    local out_dir=/tmp/pstore
+    local found=0
+    mkdir -p "$out_dir" 2>/dev/null || return 0
+    for f in /sys/fs/pstore/console-ramoops-0 /sys/fs/pstore/console-ramoops \
+             /sys/fs/pstore/dmesg-ramoops-0 /sys/fs/pstore/dmesg-ramoops \
+             /sys/fs/pstore/pmsg-ramoops-0; do
+        [ -r "$f" ] || continue
+        [ -s "$f" ] || continue
+        local bn
+        bn=$(basename "$f")
+        cp "$f" "$out_dir/$bn" 2>/dev/null && found=1
+        echo "I:pstore: captured $f ($(wc -c < "$f" 2>/dev/null || echo 0) bytes) -> $out_dir/$bn" >> "$LOGF"
+    done
+    if [ "$found" -eq 1 ] && [ -s "$out_dir/console-ramoops-0" ]; then
+        echo "I:pstore: === last 200 lines of console-ramoops-0 ===" >> "$LOGF"
+        tail -n 200 "$out_dir/console-ramoops-0" >> "$LOGF" 2>/dev/null || true
+        echo "I:pstore: === end console-ramoops-0 ===" >> "$LOGF"
+    elif [ "$found" -eq 1 ] && [ -s "$out_dir/dmesg-ramoops-0" ]; then
+        echo "I:pstore: === last 200 lines of dmesg-ramoops-0 ===" >> "$LOGF"
+        tail -n 200 "$out_dir/dmesg-ramoops-0" >> "$LOGF" 2>/dev/null || true
+        echo "I:pstore: === end dmesg-ramoops-0 ===" >> "$LOGF"
+    fi
+}
+capture_pstore_logs
+
 cleanup_mounts
 exit 0
